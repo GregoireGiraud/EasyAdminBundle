@@ -2,6 +2,7 @@
 
 namespace EasyCorp\Bundle\EasyAdminBundle\Router;
 
+use Doctrine\Persistence\ManagerRegistry;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Option\CacheKey;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Option\EA;
@@ -10,7 +11,10 @@ use EasyCorp\Bundle\EasyAdminBundle\Contracts\Provider\AdminContextProviderInter
 use EasyCorp\Bundle\EasyAdminBundle\Contracts\Registry\AdminControllerRegistryInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Contracts\Router\AdminRouteGeneratorInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractDashboardController;
+use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
 use Psr\Cache\CacheItemPoolInterface;
+use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
+use Symfony\Component\Routing\Exception\InvalidParameterException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
@@ -29,6 +33,8 @@ final class AdminUrlGenerator implements \Stringable, AdminUrlGeneratorInterface
         private readonly AdminControllerRegistryInterface $adminControllers,
         private readonly AdminRouteGeneratorInterface $adminRouteGenerator,
         private readonly CacheItemPoolInterface $cache,
+        private readonly ?PropertyAccessorInterface $propertyAccessor = null,
+        private readonly ?ManagerRegistry $doctrine = null,
     ) {
     }
 
@@ -156,8 +162,18 @@ final class AdminUrlGenerator implements \Stringable, AdminUrlGeneratorInterface
 
     public function generateUrl(): string
     {
+        return $this->generateUrlForEntity(null);
+    }
+
+    /**
+     * @param EntityDto<covariant object>|null $entityDto
+     *
+     * @internal
+     */
+    public function generateUrlForEntity(?EntityDto $entityDto): string
+    {
         try {
-            return $this->doGenerateUrl();
+            return $this->doGenerateUrl($entityDto);
         } finally {
             // this is important to start the generation of each URL from the same initial state
             // otherwise, some parameters used when generating some URL could leak to other URLs
@@ -165,7 +181,8 @@ final class AdminUrlGenerator implements \Stringable, AdminUrlGeneratorInterface
         }
     }
 
-    private function doGenerateUrl(): string
+    /** @param EntityDto<covariant object>|null $entityDto */
+    private function doGenerateUrl(?EntityDto $entityDto): string
     {
         if (false === $this->isInitialized) {
             $this->initialize();
@@ -249,9 +266,37 @@ final class AdminUrlGenerator implements \Stringable, AdminUrlGeneratorInterface
             unset($canonicalRouteParameters[EA::ENTITY_ID]);
         }
 
+        $slugProperty = $adminRoutes[$routeName]['slugProperty'] ?? null;
+        if (null !== $entityDto && \is_string($slugProperty)) {
+            unset($canonicalRouteParameters['slug']);
+            $slug = $this->readEntitySlug($entityDto, $slugProperty);
+            if (null !== $slug) {
+                try {
+                    return $this->urlGenerator->generate($routeName, $canonicalRouteParameters + ['slug' => $slug], $urlType);
+                } catch (InvalidParameterException) {
+                    // A slug can fail a custom route requirement. Try the ID-only URL.
+                }
+            }
+        }
+
         $url = $this->urlGenerator->generate($routeName, $canonicalRouteParameters, $urlType);
 
         return '' === $url ? '?' : $url;
+    }
+
+    /** @param EntityDto<covariant object> $entityDto */
+    private function readEntitySlug(EntityDto $entityDto, string $property): ?string
+    {
+        $entity = $entityDto->getInstance();
+        if (null === $entity || null === $this->propertyAccessor
+            || $this->doctrine?->getManagerForClass($entityDto->getFqcn())?->isUninitializedObject($entity)
+        ) {
+            return null;
+        }
+
+        $slug = $this->propertyAccessor->getValue($entity, $property);
+
+        return \is_string($slug) && '' !== trim($slug) && !str_contains($slug, '/') ? $slug : null;
     }
 
     private function setRouteParameter(string $parameterName, mixed $parameterValue): void

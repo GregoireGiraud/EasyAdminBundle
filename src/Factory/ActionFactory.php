@@ -19,6 +19,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Dto\ActionDto;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\ActionGroupDto;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminRouteGenerator;
+use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGeneratorInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Security\Permission;
 use EasyCorp\Bundle\EasyAdminBundle\Translation\TranslatableMessageBuilder;
@@ -462,7 +463,11 @@ final readonly class ActionFactory
             $urlParametersToKeep[] = EA::PAGE;
         }
 
-        return $this->adminUrlGenerator->unsetAllExcept(...$urlParametersToKeep)->setAll($requestParameters)->generateUrl();
+        $urlGenerator = $this->adminUrlGenerator->unsetAllExcept(...$urlParametersToKeep)->setAll($requestParameters);
+
+        return $urlGenerator instanceof AdminUrlGenerator
+            ? $urlGenerator->generateUrlForEntity($entityDto)
+            : $urlGenerator->generateUrl();
     }
 
     /**

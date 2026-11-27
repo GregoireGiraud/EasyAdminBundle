@@ -253,6 +253,17 @@ final class AdminRouteGenerator implements AdminRouteGeneratorInterface
                     $routeOptions = array_merge($crudControllerRouteConfig['routeOptions'], $actionRouteConfig['routeOptions'] ?? []);
 
                     $adminRoute = $this->createCrudRoute($adminRoutePath, $routeOptions, $actionRouteConfig['methods'], $defaults);
+                    $slugProperty = $actionRouteConfig['slugProperty'] ?? null;
+                    if (null !== $slugProperty) {
+                        if (Action::DETAIL !== $actionRouteConfig['actionName'] || '' === $slugProperty
+                            || !str_ends_with($adminRoute->getPath(), '{slug}')
+                            || !$adminRoute->hasDefault('slug') || null !== $adminRoute->getDefault('slug')
+                        ) {
+                            throw new \InvalidArgumentException(sprintf('The "slugProperty" option of route "%s" requires a CRUD detail route with an optional "slug" parameter at the end of its path.', $adminRouteName));
+                        }
+
+                        $adminRoute->setOption('easyadmin_slug_property', $slugProperty);
+                    }
                     $this->applyDashboardRouteRestrictions($adminRoute, $dashboardRoutes[$dashboardFqcn]);
                     $adminRoutes[$adminRouteName] = $adminRoute;
                     $addedRouteNames[$adminRouteName] = ['type' => 'crud', 'controllerFqcn' => $crudControllerFqcn, 'actionName' => $actionRouteConfig['actionName']];
@@ -738,7 +749,7 @@ final class AdminRouteGenerator implements AdminRouteGeneratorInterface
     /**
      * @param class-string<CrudControllerInterface> $crudControllerFqcn
      *
-     * @return array<string, array{routeName?: string, routePath?: string, methods?: array<string>, routeOptions?: array<string, mixed>, allowedDashboards?: class-string[]|false|null, deniedDashboards?: class-string[]|false|null}>
+     * @return array<string, array{routeName?: string, routePath?: string, methods?: array<string>, routeOptions?: array<string, mixed>, slugProperty?: string|null, allowedDashboards?: class-string[]|false|null, deniedDashboards?: class-string[]|false|null}>
      */
     private function getCustomActionsConfig(string $crudControllerFqcn): array
     {
@@ -806,6 +817,7 @@ final class AdminRouteGenerator implements AdminRouteGeneratorInterface
 
                 $customActionsConfig[$routeId]['methods'] = array_map('strtoupper', $methods);
                 $customActionsConfig[$routeId]['routeOptions'] = $adminRouteInstance->options;
+                $customActionsConfig[$routeId]['slugProperty'] = $adminRouteInstance->slugProperty;
                 $customActionsConfig[$routeId]['allowedDashboards'] = $adminRouteInstance->allowedDashboards;
                 $customActionsConfig[$routeId]['deniedDashboards'] = $adminRouteInstance->deniedDashboards;
 
@@ -974,6 +986,7 @@ final class AdminRouteGenerator implements AdminRouteGeneratorInterface
                 EA::CRUD_CONTROLLER_FQCN => $route->getDefault(EA::CRUD_CONTROLLER_FQCN),
                 EA::CRUD_ACTION => $route->getDefault(EA::CRUD_ACTION),
                 'entityIdParamName' => $entityIdParamName,
+                'slugProperty' => $route->getOption('easyadmin_slug_property'),
             ];
 
             $routeFqcnToRouteName[$route->getDefault(EA::DASHBOARD_CONTROLLER_FQCN)][$route->getDefault(EA::CRUD_CONTROLLER_FQCN) ?? ''][$route->getDefault(EA::CRUD_ACTION) ?? ''] = $routeName;

@@ -53,6 +53,11 @@ class AdminRoute
          *                                - [FooDashboard::class, BarDashboard::class, ...]: Deny specific dashboards
          */
         public array|false|null $deniedDashboards = false,
+
+        /**
+         * The entity property used to fill the optional "slug" parameter of a CRUD detail route.
+         */
+        public ?string $slugProperty = null,
     ) {
     }
 }

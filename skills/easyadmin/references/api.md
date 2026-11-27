@@ -122,7 +122,7 @@ __construct(?string $routePath = null, ?string $routeName = null, array $routeOp
 ## Attribute\AdminRoute
 
 ```
-__construct(?string $path = null, ?string $name = null, array $options = [], array|false|null $allowedDashboards = false, array|false|null $deniedDashboards = false)
+__construct(?string $path = null, ?string $name = null, array $options = [], array|false|null $allowedDashboards = false, array|false|null $deniedDashboards = false, ?string $slugProperty = null)
 ```
 
 ## Config\Action

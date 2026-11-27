@@ -11,6 +11,9 @@ In :ref:`form pages (edit and new) <crud-pages>` it looks like this:
 .. image:: ../images/fields/field-slug.png
    :alt: Default style of EasyAdmin slug field
 
+You can use the resulting property in
+:ref:`CRUD detail URLs <crud-detail-slug>`.
+
 Basic Information
 -----------------
 

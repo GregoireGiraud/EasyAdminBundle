@@ -22,6 +22,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Factory\FieldFactory;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Form\Type\CrudAutocompleteType;
 use EasyCorp\Bundle\EasyAdminBundle\Form\Type\CrudFormType;
+use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGeneratorInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Router\EntityIdReader;
 use EasyCorp\Bundle\EasyAdminBundle\Security\CrudPermissionChecker;
@@ -324,14 +325,14 @@ final class AssociationConfigurator implements FieldConfiguratorInterface
 
         $this->configurePreferredChoices($field);
 
+        $field->setFormattedValue($this->formatAsString($field->getValue(), $targetEntityDto));
+
         try {
             $field->setCustomOption(AssociationField::OPTION_RELATED_URL, $this->generateLinkToAssociatedEntity($targetCrudControllerFqcn, $targetEntityDto, $context));
         } catch (RouteNotFoundException $e) {
             // this may throw a "route not found" exception if the associated entity is not
             // accessible from this dashboard; do nothing in that case.
         }
-
-        $field->setFormattedValue($this->formatAsString($field->getValue(), $targetEntityDto));
     }
 
     private function configureToManyAssociation(FieldDto $field, EntityDto $entityDto): void
@@ -384,15 +385,18 @@ final class AssociationConfigurator implements FieldConfiguratorInterface
             return null;
         }
 
-        return $this->adminUrlGenerator
+        $urlGenerator = $this->adminUrlGenerator
             ->setController($crudController)
             ->setAction($crudAction)
             ->setEntityId($primaryKeyValue)
             ->unset(EA::FILTERS)
             ->unset(EA::PAGE)
             ->unset(EA::QUERY)
-            ->unset(EA::SORT)
-            ->generateUrl();
+            ->unset(EA::SORT);
+
+        return $urlGenerator instanceof AdminUrlGenerator
+            ? $urlGenerator->generateUrlForEntity($entityDto)
+            : $urlGenerator->generateUrl();
     }
 
     private function countNumElements(mixed $collection): int

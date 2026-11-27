@@ -284,6 +284,35 @@ controller, none of its routes are generated in that dashboard, whatever the
     You can combine the ``#[AdminDashboard]`` and ``#[AdminRoute]``
     attributes to customize some or all route names and paths.
 
+.. _crud-detail-slug:
+
+Add a Slug to Detail URLs
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+To include an existing entity slug in the built-in links to its detail page,
+add an optional ``slug`` parameter to the route and tell EasyAdmin which
+property supplies it::
+
+    use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
+    use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
+    use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
+    use Symfony\Component\HttpFoundation\Response;
+
+    // In your CRUD controller
+    #[AdminRoute(path: '/{entityId<[0-9]+>}-{slug?}', slugProperty: 'slug')]
+    public function detail(AdminContext $context): KeyValueStore|Response
+    {
+        return parent::detail($context);
+    }
+
+This example uses numeric IDs so the first hyphen separates the ID from the
+slug. Choose a route pattern that can distinguish the slug from your IDs.
+
+The built-in detail action and association links include the slug when it is
+available on the target entity. For example, ``/admin/product/324-blue-chair``
+and ``/admin/product/324`` open the same product. EasyAdmin loads the product
+by its ID, so a URL with a previous slug also opens the same product.
+
 Page Names and Constants
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -1137,6 +1166,12 @@ And in Twig templates:
 
     {# generating an admin URL in a Twig template #}
     <a href="{{ path('admin_blog_post_edit', {entityId: post.id}) }}">Edit Blog Post</a>
+
+For :ref:`detail routes with a slug <crud-detail-slug>`, you can pass the slug
+alongside the ID. In Twig, use
+``path('admin_product_detail', {entityId: product.id, slug: product.slug})``.
+With ``AdminUrlGenerator``, call ``->set('slug', $product->getSlug())`` before
+generating the URL. When you pass only the ID, both generate the short URL.
 
 Building Admin URLs
 ~~~~~~~~~~~~~~~~~~~
