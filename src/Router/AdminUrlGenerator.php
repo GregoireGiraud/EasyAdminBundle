@@ -272,7 +272,10 @@ final class AdminUrlGenerator implements \Stringable, AdminUrlGeneratorInterface
             $slug = $this->readEntitySlug($entityDto, $slugProperty);
             if (null !== $slug) {
                 try {
-                    return $this->urlGenerator->generate($routeName, $canonicalRouteParameters + ['slug' => $slug], $urlType);
+                    $url = $this->urlGenerator->generate($routeName, $canonicalRouteParameters + ['slug' => $slug], $urlType);
+                    if ('' !== $url) {
+                        return $url;
+                    }
                 } catch (InvalidParameterException) {
                     // A slug can fail a custom route requirement. Try the ID-only URL.
                 }

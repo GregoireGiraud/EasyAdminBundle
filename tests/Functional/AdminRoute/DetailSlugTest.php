@@ -15,7 +15,9 @@ use EasyCorp\Bundle\EasyAdminBundle\Tests\Functional\Apps\DefaultApp\Entity\Cate
 use EasyCorp\Bundle\EasyAdminBundle\Tests\Functional\Apps\DefaultApp\Factory\CategoryFactory;
 use EasyCorp\Bundle\EasyAdminBundle\Tests\Functional\Apps\DefaultApp\Factory\UserFactory;
 use PHPUnit\Framework\Attributes\TestWith;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Routing\Generator\UrlGenerator;
+use Symfony\Component\Routing\Router;
+use Twig\Environment;
 
 class DetailSlugTest extends AbstractCrudTestCase
 {
@@ -32,11 +34,18 @@ class DetailSlugTest extends AbstractCrudTestCase
     #[TestWith(['category-one', '-category-one'])]
     #[TestWith(['', ''])]
     #[TestWith(['category-2', ''])]
-    public function testNativeDetailLink(string $slug, string $suffix): void
+    #[TestWith(['category-2', '', false])]
+    public function testNativeDetailLink(string $slug, string $suffix, bool $strictRequirements = true): void
     {
         $category = CategoryFactory::createOne(['name' => 'Category 1', 'slug' => $slug]);
         $id = $category->getId();
         $shortUrl = $this->generateDetailUrl($id);
+
+        $router = self::getContainer()->get('router');
+        self::assertInstanceOf(Router::class, $router);
+        $routerGenerator = $router->getGenerator();
+        self::assertInstanceOf(UrlGenerator::class, $routerGenerator);
+        $routerGenerator->setStrictRequirements($strictRequirements);
 
         $index = $this->client->request('GET', $this->generateIndexUrl());
         self::assertResponseIsSuccessful();
@@ -63,8 +72,9 @@ class DetailSlugTest extends AbstractCrudTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('#main', 'Category 1');
         $routeName = $this->client->getRequest()->attributes->getString('_route');
-        $router = self::getContainer()->get(UrlGeneratorInterface::class);
-        self::assertSame(parse_url($shortUrl, \PHP_URL_PATH).'-category-one', $router->generate($routeName, ['entityId' => $id, 'slug' => 'category-one']));
+        $twig = self::getContainer()->get(Environment::class);
+        $template = $twig->createTemplate('{{ path(routeName, {entityId: id, slug: slug}) }}');
+        self::assertSame(parse_url($shortUrl, \PHP_URL_PATH).'-category-one', $template->render(['routeName' => $routeName, 'id' => $id, 'slug' => 'category-one']));
 
         $this->client->request('GET', $this->generateDetailUrl($id, controllerFqcn: CategoryCrudController::class));
         self::assertResponseIsSuccessful();
